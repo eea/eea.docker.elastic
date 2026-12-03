@@ -13,6 +13,17 @@ else
   sudo=""
 fi
 
+# ENABLE_TRACING=true: log every HTTP request (method, path, client IP, status) via the HttpTracer.
+# Passed as -E because env vars with capitals (HttpTracer) are ignored by the base image.
+# Health/nodes polling is excluded unless http.tracer.exclude is set in the environment.
+if [ "$ENABLE_TRACING" = "true" ] && { [ "$1" = "eswrapper" ] || [ "$(basename "$1")" = "elasticsearch" ]; }; then
+  set -- "$@" -Elogger.org.elasticsearch.http.HttpTracer=TRACE
+  if ! env | grep -q '^http\.tracer\.exclude='; then
+    set -- "$@" '-Ehttp.tracer.exclude=/_cluster/health*,/_nodes*'
+  fi
+  echo "HTTP request tracing enabled"
+fi
+
 
 if [ -n "$elastic_password" ] && [ $( env | grep "xpack.security.enabled=true" | wc -l ) -eq 1 ] && [ -z "$DO_NOT_CREATE_USERS" ]; then
 

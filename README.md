@@ -146,6 +146,46 @@ curl -X PUT "localhost:9200/_cluster/settings" -H 'Content-Type: application/jso
   -d '{"persistent": {"logger.org.elasticsearch.action": null}}'
 ```
 
+Note: the base image only turns **all-lowercase** environment variable names into settings.
+Loggers named after a Java class (with capitals, e.g. `org.elasticsearch.http.HttpTracer`)
+are silently ignored as env vars; set them with the cluster settings API below instead.
+
+### Logging every HTTP request (request tracing)
+
+Security audit logging (`xpack.security.audit.*`) needs a Platinum/Enterprise license; on the
+free basic license it is disabled. As an alternative, the HTTP tracer logs every REST request
+(method, path, client IP, response status), but **not** the user or the request body:
+
+Enable it at startup with `ENABLE_TRACING=true`. By default `/_cluster/health*` and
+`/_nodes*` are excluded; set the `http.tracer.exclude` env var to override that list.
+
+```bash
+docker run -e ENABLE_TRACING=true ... eeacms/elastic:8.x
+```
+
+Or on a running cluster, without restart:
+
+```bash
+curl -X PUT "localhost:9200/_cluster/settings" -H 'Content-Type: application/json' \
+  -d '{"persistent": {"logger.org.elasticsearch.http.HttpTracer": "TRACE"}}'
+```
+
+The setting is persistent (survives restarts). To reduce noise, exclude paths, e.g.
+`"http.tracer.exclude": ["/_cluster/health*", "/_nodes*"]` in the same call. Turn it off
+by setting the logger to `null`. Run it against the node that receives client traffic
+(the master/client node behind the load balancer).
+
+### Removed modules
+
+The `x-pack-inference` module is removed from the image: even on a basic license it lets
+any user with `manage_inference` (e.g. superuser, or anyone when security is disabled)
+create an inference endpoint with an arbitrary `url` that Elasticsearch then calls, which
+turns the cluster into an open HTTP proxy. As a consequence `_inference` and
+`semantic_text` fields are not available.
+
+Other outbound-call features are restricted in `config/elasticsearch.yml`:
+watcher is disabled, `reindex.remote.whitelist` and `repositories.url.allowed_urls` are empty.
+
 ### Keeping the data persistent
 
 By default the data is stored inside a volume.
