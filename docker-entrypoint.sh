@@ -8,7 +8,7 @@ chown -R 1000:0 /usr/share/elasticsearch/data
 USER="$(id -u)"
 
 if [ "$USER" = '0' ]; then
-  sudo="gosu 1000"
+  sudo="setpriv --reuid=1000 --regid=1000 --init-groups"
 else
   sudo=""
 fi
