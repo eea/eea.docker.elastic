@@ -1,4 +1,4 @@
-FROM docker.elastic.co/elasticsearch/elasticsearch:8.1.0
+FROM docker.elastic.co/elasticsearch/elasticsearch:8.19.26
 
 
 USER root
