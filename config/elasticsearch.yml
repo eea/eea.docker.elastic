@@ -7,6 +7,9 @@ path:
 
 network.host: 0.0.0.0
 xpack.watcher.enabled: false
+xpack.monitoring.collection.enabled: false
+reindex.remote.whitelist: []
+repositories.url.allowed_urls: []
 
 
 
