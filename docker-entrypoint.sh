@@ -1,14 +1,14 @@
 #!/bin/bash
 set -e
 
-#make sure that elasticsearch volume has correct permissions
-chown -R 1000:0 /usr/share/elasticsearch/data
-
-
 USER="$(id -u)"
 
 if [ "$USER" = '0' ]; then
-  sudo="setpriv --reuid=1000 --regid=1000 --init-groups"
+  #make sure that elasticsearch volume has correct permissions
+  chown -R 1000:0 /usr/share/elasticsearch/data
+  # drop privileges with setpriv (util-linux, already in the base image) instead of gosu
+  export HOME=/usr/share/elasticsearch
+  sudo="setpriv --reuid=1000 --regid=0 --init-groups"
 else
   sudo=""
 fi
@@ -58,7 +58,7 @@ if [ -f /usr/share/elasticsearch/config/userscreated ]; then
          done
 
          if [ -z "$CHECK_USERS" ]; then
-            $sudo /usr/local/bin/elastic-entrypoint.sh "$@"
+            exec $sudo /usr/local/bin/elastic-entrypoint.sh "$@"
 	 fi
 else
       CHECK_USERS="yes"   
@@ -114,7 +114,7 @@ for i in $( env | grep "_password" | grep -v "elastic_password" ); do
      new_password=$(echo $i | awk -F= '{print $2}'); 
      old_password=$(cat /usr/share/elasticsearch/config/userscreated | grep "${user} = " | awk '{print $4}')
   
-     if [[ ! "$old_pasword" == "$new_password" ]]; then
+     if [[ ! "$old_password" == "$new_password" ]]; then
 	     echo "Saved password different from new password for user $user, resetting it"
              curl -uelastic:$elastic_password -X POST "localhost:9200/_security/user/${user}/_password?pretty" -H 'Content-Type: application/json' -d"{\"password\" : \"$new_password\"}"; 
              if  [ $( curl -I -s -u${user}:$new_password  localhost:9200 | grep -ic "200 OK" )  -eq 1 ]; then
@@ -153,7 +153,7 @@ else
 
   else 
 
-     $sudo /usr/local/bin/elastic-entrypoint.sh "$@"
+     exec $sudo /usr/local/bin/elastic-entrypoint.sh "$@"
   
   fi
 fi

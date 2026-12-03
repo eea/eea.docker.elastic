@@ -1,13 +1,10 @@
-# Elasticsearch Docker image with the ReadOnlyRest plugin
+# Elasticsearch Docker image
 
 
 ## Plugins
 This image is based on the official Elasticsearch Docker image
-(https://github.com/docker-library/docs/tree/master/elasticsearch)
-In addition to this, it has the following plugins installed:
-
-* Analysis ICU
-* ReadOnlyREST https://readonlyrest.com/download/
+(https://www.docker.elastic.co/r/elasticsearch). No extra plugins are installed;
+it adds an entrypoint that manages users/passwords and transport SSL certificates.
 
 ### X-PACK
 
@@ -122,6 +119,32 @@ You can add the ```ES_HEAP_SIZE``` environment variable using
 the ```-e``` Docker parameter. Alternativelly you can pass
 the ```-Xmx``` and ```-Xms``` directly to the command that runs inside
 the container.
+
+### Changing the log level (debug logs)
+
+Elasticsearch 8 logs via log4j2 (`config/log4j2.properties` from the base image);
+the old `logging.yml` is no longer read. Log levels are normal Elasticsearch settings,
+so they can be set with environment variables (`-e`, or `environment:` in compose):
+
+```bash
+# whole node at DEBUG (very verbose)
+docker run -e logger.level=DEBUG ... eeacms/elastic:8.x
+
+# only one package, e.g. action execution errors (what the old logging.yml did)
+docker run -e logger.org.elasticsearch.action=DEBUG ... eeacms/elastic:8.x
+```
+
+Valid levels: `OFF`, `FATAL`, `ERROR`, `WARN`, `INFO` (default), `DEBUG`, `TRACE`.
+
+On a running cluster you can change it without a restart:
+
+```bash
+curl -X PUT "localhost:9200/_cluster/settings" -H 'Content-Type: application/json' \
+  -d '{"persistent": {"logger.org.elasticsearch.action": "DEBUG"}}'
+# reset to default
+curl -X PUT "localhost:9200/_cluster/settings" -H 'Content-Type: application/json' \
+  -d '{"persistent": {"logger.org.elasticsearch.action": null}}'
+```
 
 ### Keeping the data persistent
 
